@@ -1,0 +1,8 @@
+import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { requireUser } from "@/lib/auth";
+
+export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
+  const user = await requireUser();
+
+  return <DashboardShell user={user}>{children}</DashboardShell>;
+}

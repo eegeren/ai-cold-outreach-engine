@@ -1,13 +1,172 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
-  output   = "../app/generated/prisma"
+  output   = "../generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  RUNNING
+  COMPLETED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  REPLIED
+  QUALIFIED
+  UNQUALIFIED
+}
+
+enum SendProvider {
+  MOCK
+  RESEND
+}
+
+enum CampaignLeadStatus {
+  PENDING
+  GENERATED
+  SENT
+  REPLIED
+  SKIPPED
+}
+
+model User {
+  id                String      @id @default(cuid())
+  name              String
+  email             String      @unique
+  passwordHash      String
+  companyName       String?
+  companyWebsite    String?
+  senderName        String?
+  senderEmail       String?
+  resendApiKey      String?
+  openAiApiKey      String?
+  mockModeOverride  Boolean?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  leads             Lead[]
+  campaigns         Campaign[]
+  emailEvents       EmailEvent[]
+  generatedEmails   GeneratedEmail[]
+}
+
+model Lead {
+  id             String      @id @default(cuid())
+  userId         String
+  firstName      String
+  lastName       String?
+  email          String
+  company        String
+  title          String?
+  website        String?
+  linkedinUrl    String?
+  industry       String?
+  notes          String?
+  status         LeadStatus   @default(NEW)
+  source         String?
+  tags           String[]
+  lastContactedAt DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generatedEmails GeneratedEmail[]
+  emailEvents    EmailEvent[]
+  campaignLeads  CampaignLead[]
+
+  @@unique([userId, email])
+  @@index([userId, status])
+}
+
+model Campaign {
+  id                  String        @id @default(cuid())
+  userId              String
+  name                String
+  description         String?
+  status              CampaignStatus @default(DRAFT)
+  targetAudience      String?
+  offer               String?
+  callToAction        String?
+  productName         String?
+  valueProposition    String?
+  tone                String        @default("consultative")
+  emailSubject        String
+  emailBody           String
+  scheduledFor        DateTime?
+  sentAt              DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailEvents         EmailEvent[]
+  generatedEmails     GeneratedEmail[]
+  campaignLeads       CampaignLead[]
+
+  @@index([userId, status])
+}
+
+model CampaignLead {
+  id                   String             @id @default(cuid())
+  campaignId           String
+  leadId               String
+  status               CampaignLeadStatus @default(PENDING)
+  personalizationAngle String?
+  lastGeneratedAt      DateTime?
+  lastSentAt           DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  campaign             Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead                 Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, leadId])
+  @@index([campaignId, status])
+  @@index([leadId, status])
+}
+
+model GeneratedEmail {
+  id              String    @id @default(cuid())
+  userId          String
+  leadId          String
+  campaignId      String?
+  subject         String
+  body            String
+  model           String
+  isMock          Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign        Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model EmailEvent {
+  id              String       @id @default(cuid())
+  userId          String
+  leadId          String
+  campaignId      String?
+  provider        SendProvider
+  messageId       String?
+  subject         String
+  body            String
+  isMock          Boolean      @default(false)
+  opened          Boolean      @default(false)
+  clicked         Boolean      @default(false)
+  replied         Boolean      @default(false)
+  deliveredAt     DateTime?
+  openedAt        DateTime?
+  clickedAt       DateTime?
+  repliedAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lead            Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign        Campaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([campaignId])
 }
